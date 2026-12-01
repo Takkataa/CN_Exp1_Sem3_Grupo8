@@ -9,6 +9,8 @@
 #   EC2_HOST, EC2_SSH_KEY                -> IP pública de la EC2 y contenido del .pem
 #   DB_URL, DB_USER, DB_PASSWORD         -> conexión a la base de datos RDS
 #   AWS_S3_BUCKET                        -> nombre del bucket de S3
+#   AZURE_B2C_ISSUER, AZURE_B2C_JWKS_URI,
+#   AZURE_B2C_CLIENT_ID                  -> Azure AD B2C (Semana 6, validación del JWT)
 # ============================================================
 name: CI/CD tickets-service
 
@@ -61,12 +63,15 @@ jobs:
           DB_USER: ${{ secrets.DB_USER }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
+          AZURE_B2C_ISSUER: ${{ secrets.AZURE_B2C_ISSUER }}
+          AZURE_B2C_JWKS_URI: ${{ secrets.AZURE_B2C_JWKS_URI }}
+          AZURE_B2C_CLIENT_ID: ${{ secrets.AZURE_B2C_CLIENT_ID }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
           # Variables que se envían a la EC2 para usarlas en el script
-          envs: IMAGE_NAME,DB_URL,DB_USER,DB_PASSWORD,AWS_S3_BUCKET
+          envs: IMAGE_NAME,DB_URL,DB_USER,DB_PASSWORD,AWS_S3_BUCKET,AZURE_B2C_ISSUER,AZURE_B2C_JWKS_URI,AZURE_B2C_CLIENT_ID
           script: |
             # Descargar la última versión de la imagen
             docker pull "$IMAGE_NAME:latest"
@@ -91,6 +96,9 @@ jobs:
               -e DB_PASSWORD="$DB_PASSWORD" \
               -e AWS_S3_BUCKET="$AWS_S3_BUCKET" \
               -e AWS_REGION=us-east-1 \
+              -e AZURE_B2C_ISSUER="$AZURE_B2C_ISSUER" \
+              -e AZURE_B2C_JWKS_URI="$AZURE_B2C_JWKS_URI" \
+              -e AZURE_B2C_CLIENT_ID="$AZURE_B2C_CLIENT_ID" \
               "$IMAGE_NAME:latest"
 
             # Borrar imágenes viejas para no llenar el disco

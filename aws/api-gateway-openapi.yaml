@@ -1,0 +1,286 @@
+# Importar en API Gateway > Create API > HTTP API > Import
+openapi: 3.0.1
+info:
+  title: tickets-service-api
+  version: '1.0'
+  description: HTTP API para tickets-service. Reemplazar EC2_ELASTIC_IP, ISSUER_TFP
+    y CLIENT_ID antes de importar.
+paths:
+  /api/tickets:
+    post:
+      summary: Generar ticket (PDF en EFS + subida a S3)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: POST
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+  /api/tickets/{id}:
+    get:
+      summary: Obtener ticket
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      summary: Modificar ticket (ADMIN)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: PUT
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      summary: Eliminar ticket (ADMIN)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: DELETE
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tickets/{id}/subir:
+    post:
+      summary: Subir PDF del ticket a S3
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: POST
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tickets/{id}/descargar:
+    get:
+      summary: Descargar PDF desde S3
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tickets/usuario/{usuarioId}:
+    get:
+      summary: Listar tickets por usuario
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: usuarioId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tickets/usuario/{usuarioId}/descargar:
+    get:
+      summary: Descargar ZIP de tickets por usuario
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: usuarioId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tickets/evento/{eventoId}:
+    get:
+      summary: Listar tickets por evento
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tickets/evento/{eventoId}/descargar:
+    get:
+      summary: Descargar ZIP de tickets por evento
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/tickets/historial:
+    get:
+      summary: Historial con filtros (ADMIN)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+  /api/tickets/estadisticas:
+    get:
+      summary: Estadisticas de todos los eventos (ADMIN)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+  /api/tickets/evento/{eventoId}/estadisticas:
+    get:
+      summary: Estadisticas por evento (ADMIN)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://EC2_ELASTIC_IP:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+      parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: string
+components:
+  securitySchemes:
+    azureB2C:
+      type: oauth2
+      flows: {}
+      x-amazon-apigateway-authorizer:
+        type: jwt
+        identitySource: $request.header.Authorization
+        jwtConfiguration:
+          issuer: ISSUER_TFP
+          audience:
+          - CLIENT_ID

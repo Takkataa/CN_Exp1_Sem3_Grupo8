@@ -4,7 +4,30 @@ Microservicio Spring Boot para un **Sistema de Gestión de Reservas de Eventos c
 
 > Actividad sumativa grupal "Construyendo y desplegando una solución Cloud Native" — Desarrollo Cloud Native (CDY2204), Duoc UC.
 
-**Integrante: Angel Araya González
+**Integrantes:** Angel Araya González · [Compañero/a]
+
+---
+
+## Semana 6: API Gateway + Azure AD B2C
+
+Desde la Semana 6 la API ya no se consume directo en la EC2: todas las rutas están registradas en **AWS API Gateway (HTTP API)**, que valida el token con un **JWT authorizer** de **Azure AD B2C**. El backend vuelve a validar el token con **Spring Security** (firma, issuer, audience, expiración) y aplica permisos por rol.
+
+```
+Postman --Bearer id_token--> API Gateway (JWT authorizer Azure AD B2C) --> EC2 :8080 (Spring Security)
+```
+
+| Rol (`extension_ticketRole`) | Permisos |
+|---|---|
+| `admin` | Todo: generar, consultar, subir, descargar, modificar, eliminar, historial y estadísticas |
+| `cliente` | Generar, consultar, subir a S3 y descargar |
+
+Respuestas de seguridad: **401** sin token o con token inválido; **403** si el rol no tiene permiso.
+
+Nuevos endpoints: `GET /api/tickets/usuario/{usuarioId}/descargar` y `GET /api/tickets/evento/{eventoId}/descargar` (ZIP con los PDF desde S3).
+
+Nuevas variables de entorno / secrets: `AZURE_B2C_ISSUER` (formato tfp), `AZURE_B2C_JWKS_URI`, `AZURE_B2C_CLIENT_ID` y opcional `AZURE_B2C_ROLE_CLAIM` (por defecto `extension_ticketRole`).
+
+Archivos de apoyo: `aws/api-gateway-openapi.yaml` (importable en API Gateway) y `CN_Sem6_Postman.postman_collection.json`.
 
 ---
 
@@ -146,6 +169,8 @@ URL base: `http://<IP_EC2>:8080/api/tickets`
 | `GET` | `/{id}` | Obtiene un ticket | 200 / 404 |
 | `GET` | `/{id}/descargar` | Descarga el PDF desde S3 | 200 / 404 |
 | `GET` | `/evento/{eventoId}` | Lista los tickets de un evento | 200 |
+| `GET` | `/evento/{eventoId}/descargar` | ZIP con los PDF del evento (desde S3) | 200 / 404 |
+| `GET` | `/usuario/{usuarioId}/descargar` | ZIP con los PDF del usuario (desde S3) | 200 / 404 |
 | `GET` | `/usuario/{usuarioId}` | Lista los tickets de un usuario | 200 |
 | `GET` | `/historial` | Historial con filtros opcionales | 200 |
 | `GET` | `/estadisticas` | Estadísticas de todos los eventos | 200 |

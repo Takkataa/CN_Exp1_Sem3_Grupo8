@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import cl.duoc.tickets_service.dto.TicketUpdateRequest;
 import cl.duoc.tickets_service.dto.EstadisticasEventoResponse;
 
+import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,6 +28,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import cl.duoc.tickets_service.exception.TicketNotFoundException;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
@@ -386,4 +389,37 @@ public class TicketService {
         ticketRepository.delete(ticket);
     }
 
+
+    /**
+     * Genera un ZIP con los PDF (descargados desde S3) de una lista de tickets.
+     * Se usa para descargar todos los tickets de un usuario o de un evento (Semana 6).
+     *
+     * <p>Dentro del ZIP cada archivo conserva la estructura {@code eventoId/usuarioId/ticket-000001.pdf}.
+     * Los tickets que aún no tienen PDF en S3 se omiten.
+     *
+     * @param tickets tickets a incluir
+     * @return contenido del archivo ZIP
+     * @throws TicketNotFoundException si ningún ticket tiene PDF en S3 (HTTP 404)
+     */
+    public byte[] generarZip(List<Ticket> tickets) {
+        List<Ticket> conPdf = tickets.stream()
+                .filter(t -> t.getRutaS3() != null)
+                .toList();
+        if (conPdf.isEmpty()) {
+            throw new TicketNotFoundException("No hay tickets con PDF en S3 para descargar");
+        }
+
+        ByteArrayOutputStream salida = new ByteArrayOutputStream();
+        // try-with-resources: el ZipOutputStream se cierra y escribe el índice del ZIP al terminar
+        try (ZipOutputStream zip = new ZipOutputStream(salida)) {
+            for (Ticket ticket : conPdf) {
+                zip.putNextEntry(new ZipEntry(ticket.getRutaS3()));
+                zip.write(s3Service.descargarArchivo(ticket.getRutaS3()));
+                zip.closeEntry();
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("No se pudo generar el ZIP de tickets", e);
+        }
+        return salida.toByteArray();
+    }
 }

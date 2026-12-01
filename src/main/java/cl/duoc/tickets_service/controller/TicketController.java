@@ -31,6 +31,8 @@ import java.util.List;
  *   <li>{@code POST   /}                       crea un ticket y genera su PDF.</li>
  *   <li>{@code GET    /evento/{eventoId}}      lista los tickets de un evento.</li>
  *   <li>{@code GET    /usuario/{usuarioId}}    lista los tickets de un usuario.</li>
+ *   <li>{@code GET    /evento/{eventoId}/descargar}   ZIP con los PDF de un evento.</li>
+ *   <li>{@code GET    /usuario/{usuarioId}/descargar} ZIP con los PDF de un usuario.</li>
  *   <li>{@code GET    /historial}              historial con filtros opcionales (evento, usuario, estado, fechas).</li>
  *   <li>{@code GET    /estadisticas}           estadísticas de ventas y reservas de todos los eventos.</li>
  *   <li>{@code GET    /evento/{eventoId}/estadisticas} estadísticas de un evento.</li>
@@ -84,6 +86,30 @@ public class TicketController {
     @GetMapping("/usuario/{usuarioId}")
     public ResponseEntity<List<Ticket>> listarPorUsuario(@PathVariable String usuarioId) {
         return ResponseEntity.ok(ticketService.listarPorUsuario(usuarioId));
+    }
+
+    /**
+     * Descarga en un ZIP todos los PDF de un usuario (Semana 6).
+     *
+     * @param usuarioId id del usuario
+     * @return 200 OK con el ZIP, o 404 si el usuario no tiene tickets en S3
+     */
+    @GetMapping("/usuario/{usuarioId}/descargar")
+    public ResponseEntity<byte[]> descargarPorUsuario(@PathVariable String usuarioId) {
+        byte[] zip = ticketService.generarZip(ticketService.listarPorUsuario(usuarioId));
+        return respuestaZip(zip, "tickets-usuario-" + usuarioId + ".zip");
+    }
+
+    /**
+     * Descarga en un ZIP todos los PDF de un evento (Semana 6).
+     *
+     * @param eventoId id del evento
+     * @return 200 OK con el ZIP, o 404 si el evento no tiene tickets en S3
+     */
+    @GetMapping("/evento/{eventoId}/descargar")
+    public ResponseEntity<byte[]> descargarPorEvento(@PathVariable String eventoId) {
+        byte[] zip = ticketService.generarZip(ticketService.listarPorEvento(eventoId));
+        return respuestaZip(zip, "tickets-evento-" + eventoId + ".zip");
     }
 
     /**
@@ -196,5 +222,18 @@ public class TicketController {
     public ResponseEntity<Void> eliminarTicket(@PathVariable Long id) {
         ticketService.eliminarTicket(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Arma la respuesta HTTP para descargar un ZIP con el nombre indicado.
+     */
+    private ResponseEntity<byte[]> respuestaZip(byte[] zip, String nombre) {
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(nombre)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(zip);
     }
 }
