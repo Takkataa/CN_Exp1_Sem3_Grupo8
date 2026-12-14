@@ -1,14 +1,15 @@
-# Importar en API Gateway > Create API > HTTP API > Import
+# Importar en API Gateway > Crear API > API HTTP > Importar
+# Si cambia la Elastic IP de la EC2, reemplazar 32.198.213.88 en todo el archivo.
 openapi: 3.0.1
 info:
   title: tickets-service-api
-  version: '1.0'
-  description: HTTP API para tickets-service. Reemplazar EC2_ELASTIC_IP, ISSUER_TFP
-    y CLIENT_ID antes de importar.
+  version: '8.0'
+  description: HTTP API tickets-service (Semana 8). Integracion con la EC2 32.198.213.88
+    y autorizador JWT de Azure AD B2C.
 paths:
   /api/tickets:
     post:
-      summary: Generar ticket (PDF en EFS + subida a S3)
+      summary: Generar ticket (ADMIN) - envia los datos a la cola 1
       security:
       - azureB2C: []
       responses:
@@ -17,14 +18,14 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: POST
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
   /api/tickets/{id}:
     get:
-      summary: Obtener ticket
+      summary: Obtener ticket (ADMIN)
       security:
       - azureB2C: []
       responses:
@@ -33,7 +34,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -54,7 +55,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: PUT
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -75,7 +76,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: DELETE
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -88,7 +89,7 @@ paths:
           type: string
   /api/tickets/{id}/subir:
     post:
-      summary: Subir PDF del ticket a S3
+      summary: Subir PDF del ticket a S3 (ADMIN)
       security:
       - azureB2C: []
       responses:
@@ -97,7 +98,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: POST
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -110,7 +111,7 @@ paths:
           type: string
   /api/tickets/{id}/descargar:
     get:
-      summary: Descargar PDF desde S3
+      summary: Descargar PDF (ADMIN o CLIENTE duenio)
       security:
       - azureB2C: []
       responses:
@@ -119,7 +120,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -132,7 +133,7 @@ paths:
           type: string
   /api/tickets/usuario/{usuarioId}:
     get:
-      summary: Listar tickets por usuario
+      summary: Listar tickets por usuario (ADMIN)
       security:
       - azureB2C: []
       responses:
@@ -141,7 +142,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -154,7 +155,7 @@ paths:
           type: string
   /api/tickets/usuario/{usuarioId}/descargar:
     get:
-      summary: Descargar ZIP de tickets por usuario
+      summary: Descargar ZIP por usuario (ADMIN o CLIENTE duenio)
       security:
       - azureB2C: []
       responses:
@@ -163,7 +164,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -176,7 +177,7 @@ paths:
           type: string
   /api/tickets/evento/{eventoId}:
     get:
-      summary: Listar tickets por evento
+      summary: Listar tickets por evento (ADMIN)
       security:
       - azureB2C: []
       responses:
@@ -185,7 +186,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -198,7 +199,7 @@ paths:
           type: string
   /api/tickets/evento/{eventoId}/descargar:
     get:
-      summary: Descargar ZIP de tickets por evento
+      summary: 'Descargar ZIP por evento (ADMIN o CLIENTE: solo los suyos)'
       security:
       - azureB2C: []
       responses:
@@ -207,7 +208,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -229,14 +230,14 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
   /api/tickets/estadisticas:
     get:
-      summary: Estadisticas de todos los eventos (ADMIN)
+      summary: Estadisticas generales (ADMIN)
       security:
       - azureB2C: []
       responses:
@@ -245,7 +246,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -261,7 +262,7 @@ paths:
       x-amazon-apigateway-integration:
         type: http_proxy
         httpMethod: GET
-        uri: http://EC2_ELASTIC_IP:8080
+        uri: http://32.198.213.88:8080
         connectionType: INTERNET
         payloadFormatVersion: '1.0'
         requestParameters:
@@ -272,6 +273,54 @@ paths:
         required: true
         schema:
           type: string
+  /api/tickets/cola/procesar:
+    post:
+      summary: Consumir la cola 1 y guardar en ticket_procesado (ADMIN)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: POST
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+  /api/tickets/cola/estado:
+    get:
+      summary: Mensajes pendientes en cada cola (ADMIN)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+  /api/tickets/cola/procesados:
+    get:
+      summary: Filas de la tabla ticket_procesado (ADMIN)
+      security:
+      - azureB2C: []
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
 components:
   securitySchemes:
     azureB2C:
@@ -281,6 +330,6 @@ components:
         type: jwt
         identitySource: $request.header.Authorization
         jwtConfiguration:
-          issuer: ISSUER_TFP
+          issuer: https://duocangelazure.b2clogin.com/tfp/5652a1ea-0410-4cac-8097-6f3c68327917/b2c_1_tickets_signupsignin/v2.0/
           audience:
-          - CLIENT_ID
+          - b09e22cd-a6d9-42fd-b93e-acb8724da810

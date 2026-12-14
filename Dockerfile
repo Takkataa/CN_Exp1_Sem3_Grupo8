@@ -13,7 +13,7 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
 
-# Se copia el código y se genera el .jar (sin tests, porque necesitan la base de datos)
+# Se copia el código y se genera el .jar (las pruebas ya corrieron en el job "test" del pipeline)
 COPY src ./src
 RUN mvn -B -q package -DskipTests
 
@@ -21,7 +21,7 @@ RUN mvn -B -q package -DskipTests
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-# Carpeta donde se monta el EFS dentro del contenedor (-v /mnt/efs/tickets:/app/efs)
+# Carpeta donde se generan los PDF antes de subirlos a S3 (volumen de Docker en la EC2)
 RUN mkdir -p /app/efs
 
 # Se trae solo el .jar compilado desde la etapa anterior

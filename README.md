@@ -8,6 +8,30 @@ Microservicio Spring Boot para un **Sistema de Gestión de Reservas de Eventos c
 
 ---
 
+## Semana 8: colas con RabbitMQ
+
+Todo el sistema de tickets envía sus datos a **RabbitMQ**, que corre en un contenedor Docker en la misma EC2 (`docker-compose.yml`).
+
+| Cola | Qué recibe |
+|---|---|
+| `tickets.cola` (cola 1) | Los datos de cada ticket generado, subido a S3, modificado o eliminado |
+| `tickets.errores` (cola 2) | Los tickets que fallaron (por ejemplo, precio negativo) y los mensajes que no se pudieron procesar, con el motivo |
+
+- **Productor** (`ColaProductorService`): publica en la cola 1; si un ticket falla, publica en la cola 2.
+- **Consumidor** (`ColaConsumidorService`): el endpoint `POST /api/tickets/cola/procesar` lee todos los mensajes de la cola 1 y los guarda en la tabla nueva **`ticket_procesado`** (MySQL en RDS). Lo que no se puede guardar va a la cola 2.
+- `GET /api/tickets/cola/estado` muestra cuántos mensajes hay en cada cola y `GET /api/tickets/cola/procesados` muestra la tabla.
+- Consola web de RabbitMQ: `http://<elastic-ip>:15672` (puerto abierto solo para la IP del equipo).
+
+**Roles:** `cliente` solo puede usar los 3 endpoints de descarga, y solo para **sus propios tickets** (el `usuarioId` del ticket debe ser igual al `sub` del token); `admin` usa el resto de los endpoints.
+
+**Pipeline:** antes de construir la imagen se ejecutan 16 pruebas automáticas que no necesitan AWS:
+- `SeguridadYColasTest` (8): 401 sin token, 403 por rol, 403 por dueño, ticket inválido a la cola 2 y consumo de la cola.
+- `TicketServiceTest` (8): generar (PDF + S3 + cola), falla de S3 a la cola de errores, ZIP solo con tickets en S3, modificar, eliminar, ticket inexistente y estadísticas de ventas y reservas.
+
+Scripts de la base de datos: `db/01_tablas.sql`. Colección de Postman: `CN_Sem8_Postman.postman_collection.json`.
+
+---
+
 ## Semana 6: API Gateway + Azure AD B2C
 
 Desde la Semana 6 la API ya no se consume directo en la EC2: todas las rutas están registradas en **AWS API Gateway (HTTP API)**, que valida el token con un **JWT authorizer** de **Azure AD B2C**. El backend vuelve a validar el token con **Spring Security** (firma, issuer, audience, expiración) y aplica permisos por rol.

@@ -1,0 +1,60 @@
+# ============================================================
+# Contenedores que corren en la EC2 (Semana 8)
+#   - rabbitmq:        cola de mensajes (imagen oficial con consola web)
+#   - tickets-service: el microservicio Spring Boot
+#
+# El pipeline de GitHub Actions copia este archivo a la EC2, escribe
+# el archivo .env con los secrets y ejecuta "docker compose up -d".
+# ============================================================
+services:
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    restart: unless-stopped
+    environment:
+      # Usuario propio: el usuario "guest" de RabbitMQ solo funciona desde localhost
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      # Solo se publica la consola web (abierta únicamente a tu IP en el grupo seg-ec2).
+      # El puerto de mensajes 5672 queda dentro de la red de Docker.
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq   # las colas durables sobreviven a reinicios
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  tickets-service:
+    image: ${IMAGE_NAME}:latest
+    container_name: tickets-service
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy        # la app arranca cuando RabbitMQ ya responde
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: ${DB_URL}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET}
+      AWS_REGION: us-east-1
+      AZURE_B2C_ISSUER: ${AZURE_B2C_ISSUER}
+      AZURE_B2C_JWKS_URI: ${AZURE_B2C_JWKS_URI}
+      AZURE_B2C_CLIENT_ID: ${AZURE_B2C_CLIENT_ID}
+      # Dentro de Docker, RabbitMQ se alcanza por el nombre del servicio
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      # Carpeta donde se generan los PDF antes de subirlos a S3
+      EFS_PATH: /app/efs
+    volumes:
+      - tickets-pdf:/app/efs
+
+volumes:
+  rabbitmq-data:
+  tickets-pdf:
