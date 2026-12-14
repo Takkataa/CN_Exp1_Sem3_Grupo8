@@ -38,9 +38,13 @@ public class RabbitConfig {
      * Los mensajes viajan en formato JSON (legibles en la consola de RabbitMQ)
      * en vez de serialización binaria de Java. Spring Boot usa este converter
      * automáticamente en el RabbitTemplate.
+     *
+     * <p>Por seguridad, al leer un mensaje el converter solo reconstruye clases de
+     * paquetes declarados como confiables. Se confía únicamente en los DTO del proyecto
+     * (TicketMensaje y TicketError); cualquier otro tipo se rechaza y va a la cola de errores.
      */
     @Bean
     public MessageConverter messageConverter() {
-        return new JacksonJsonMessageConverter();
+        return new JacksonJsonMessageConverter("cl.duoc.tickets_service.dto");
     }
 }
