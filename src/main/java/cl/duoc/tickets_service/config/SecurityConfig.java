@@ -40,7 +40,8 @@ import java.util.List;
  *   <li><b>Expiración (exp):</b> el token no puede estar vencido.</li>
  * </ul>
  *
- * <p>Autorización por rol: el custom claim {@code extension_ticketRole} (admin | cliente)
+ * <p>Autorización por rol (Semana 8): {@code cliente} solo descarga tickets; {@code admin} usa el resto.
+ * El custom claim {@code extension_ticketRole} (admin | cliente)
  * se convierte en las autoridades {@code ROLE_ADMIN} y {@code ROLE_CLIENTE}.
  * Si el rol no alcanza, Spring responde 403 Forbidden.
  */
@@ -80,15 +81,15 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Reportes e historial: solo administradores
-                .requestMatchers(HttpMethod.GET, "/api/tickets/estadisticas").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/tickets/evento/*/estadisticas").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/tickets/historial").hasRole("ADMIN")
-                // Modificar y eliminar tickets: solo administradores
-                .requestMatchers(HttpMethod.PUT, "/api/tickets/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/tickets/**").hasRole("ADMIN")
-                // Resto de la API: cualquier usuario con un rol válido del sistema
-                .requestMatchers("/api/**").hasAnyRole("ADMIN", "CLIENTE")
+                // Semana 8: el rol CLIENTE solo puede usar los endpoints de DESCARGA de tickets
+                // (y solo de sus propios tickets: ver TicketController.validarDueno)
+                .requestMatchers(HttpMethod.GET,
+                        "/api/tickets/*/descargar",
+                        "/api/tickets/usuario/*/descargar",
+                        "/api/tickets/evento/*/descargar").hasAnyRole("ADMIN", "CLIENTE")
+                // El rol ADMIN usa el resto de los endpoints: generar, subir, modificar,
+                // eliminar, listar, historial, estadísticas y las colas
+                .requestMatchers("/api/**").hasRole("ADMIN")
                 // Cualquier otra ruta también exige token
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth2 -> oauth2

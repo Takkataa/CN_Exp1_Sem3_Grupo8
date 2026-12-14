@@ -15,7 +15,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -95,7 +97,8 @@ public class TicketController {
      * @return 200 OK con el ZIP, o 404 si el usuario no tiene tickets en S3
      */
     @GetMapping("/usuario/{usuarioId}/descargar")
-    public ResponseEntity<byte[]> descargarPorUsuario(@PathVariable String usuarioId) {
+    public ResponseEntity<byte[]> descargarPorUsuario(@PathVariable String usuarioId, Authentication auth) {
+        validarDueno(usuarioId, auth); // Semana 8: un cliente solo descarga sus propios tickets
         byte[] zip = ticketService.generarZip(ticketService.listarPorUsuario(usuarioId));
         return respuestaZip(zip, "tickets-usuario-" + usuarioId + ".zip");
     }
@@ -107,8 +110,15 @@ public class TicketController {
      * @return 200 OK con el ZIP, o 404 si el evento no tiene tickets en S3
      */
     @GetMapping("/evento/{eventoId}/descargar")
-    public ResponseEntity<byte[]> descargarPorEvento(@PathVariable String eventoId) {
-        byte[] zip = ticketService.generarZip(ticketService.listarPorEvento(eventoId));
+    public ResponseEntity<byte[]> descargarPorEvento(@PathVariable String eventoId, Authentication auth) {
+        List<Ticket> tickets = ticketService.listarPorEvento(eventoId);
+        // Semana 8: un cliente solo recibe sus propios tickets del evento
+        if (!esAdmin(auth)) {
+            tickets = tickets.stream()
+                    .filter(t -> auth.getName().equals(t.getUsuarioId()))
+                    .toList();
+        }
+        byte[] zip = ticketService.generarZip(tickets);
         return respuestaZip(zip, "tickets-evento-" + eventoId + ".zip");
     }
 
@@ -183,8 +193,9 @@ public class TicketController {
      * @return 200 OK con el archivo PDF, o 404 si el ticket o su archivo no existen
      */
     @GetMapping("/{id}/descargar")
-    public ResponseEntity<Resource> descargar(@PathVariable Long id) {
+    public ResponseEntity<Resource> descargar(@PathVariable Long id, Authentication auth) {
         Ticket ticket = ticketService.obtenerPorId(id);
+        validarDueno(ticket.getUsuarioId(), auth); // Semana 8: control por dueño
         Resource pdf = ticketService.obtenerPdf(id);
 
         // "attachment" le indica al navegador que descargue el archivo
@@ -235,5 +246,28 @@ public class TicketController {
                 .contentType(MediaType.parseMediaType("application/zip"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .body(zip);
+    }
+
+    /**
+     * Control por dueño (Semana 8, observación del profesor): además del rol,
+     * se revisa que el ticket pertenezca al usuario del token.
+     * El usuario se identifica con el claim "sub" del JWT (Id. de objeto en Azure AD B2C),
+     * que Spring entrega en {@code auth.getName()}. ADMIN puede ver todos.
+     *
+     * @throws ResponseStatusException 403 si un cliente pide tickets de otro usuario
+     */
+    private void validarDueno(String usuarioIdDelTicket, Authentication auth) {
+        if (esAdmin(auth)) {
+            return;
+        }
+        if (!auth.getName().equals(usuarioIdDelTicket)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Solo puedes descargar tus propios tickets");
+        }
+    }
+
+    private boolean esAdmin(Authentication auth) {
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

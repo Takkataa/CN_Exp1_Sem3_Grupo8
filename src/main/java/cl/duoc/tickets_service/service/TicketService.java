@@ -59,6 +59,7 @@ public class TicketService {
 
     /** Servicio para las operaciones con Amazon S3. */
     private final S3Service s3Service;
+    private final ColaProductorService productor; // Semana 8: envía los tickets a las colas
 
     /** Carpeta base donde se guardan los PDF. Se lee de {@code efs.path} en application.properties. */
     @Value("${efs.path}")
@@ -77,6 +78,20 @@ public class TicketService {
      * @throws RuntimeException si no se puede generar el PDF o subirlo a S3
      */
     public Ticket generarTicket(TicketRequest request) {
+        try {
+            Ticket ticket = crearTicketConPdf(request);
+            // Semana 8: los datos del ticket generado se envían a la cola 1
+            productor.enviarACola(ticket, "GENERADO");
+            return ticket;
+        } catch (RuntimeException e) {
+            // Semana 8: si el ticket falla, sus datos se envían a la cola 2 (errores)
+            productor.enviarAErrores(request.toString(), "No se pudo generar el ticket: " + e.getMessage());
+            throw e;
+        }
+    }
+
+    /** Crea el ticket en la base de datos, genera su PDF y lo sube a S3. */
+    private Ticket crearTicketConPdf(TicketRequest request) {
         //se crea para tener su id
         Ticket ticket = new Ticket();
         ticket.setEventoId(request.getEventoId());
@@ -130,7 +145,9 @@ public class TicketService {
         }
 
         subirPdfAS3(ticket);
-        return ticketRepository.save(ticket);
+        Ticket guardado = ticketRepository.save(ticket);
+        productor.enviarACola(guardado, "SUBIDO_S3"); // Semana 8
+        return guardado;
     }
 
     /**
@@ -357,8 +374,9 @@ public class TicketService {
 
         // Se sube el PDF regenerado a S3 con la misma clave, reemplazando la versión anterior
         subirPdfAS3(ticket);
-
-        return ticketRepository.save(ticket);
+        Ticket guardado = ticketRepository.save(ticket);
+        productor.enviarACola(guardado, "MODIFICADO"); // Semana 8
+        return guardado;
     }
 
     /**
@@ -387,6 +405,7 @@ public class TicketService {
         }
 
         ticketRepository.delete(ticket);
+        productor.enviarACola(ticket, "ELIMINADO"); // Semana 8: se informa la eliminación
     }
 
 

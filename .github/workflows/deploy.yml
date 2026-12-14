@@ -1,16 +1,19 @@
 # ============================================================
 # Pipeline CI/CD del microservicio de tickets
 # En cada push a main:
-#   1. Construye la imagen Docker y la publica en Docker Hub.
-#   2. Se conecta por SSH a la EC2 y reemplaza el contenedor por la nueva versión.
+#   1. test:           ejecuta las pruebas automáticas (seguridad, roles, dueño y colas).
+#                      Si alguna falla, el pipeline se detiene y no se despliega nada.
+#   2. build-and-push: construye la imagen Docker y la publica en Docker Hub.
+#   3. deploy:         copia docker-compose.yml a la EC2 y levanta RabbitMQ + la app.
 #
 # Secrets necesarios (GitHub > Settings > Secrets and variables > Actions):
 #   DOCKERHUB_USERNAME, DOCKERHUB_TOKEN  -> cuenta de Docker Hub
-#   EC2_HOST, EC2_SSH_KEY                -> IP pública de la EC2 y contenido del .pem
+#   EC2_HOST, EC2_SSH_KEY                -> Elastic IP de la EC2 y contenido del .pem
 #   DB_URL, DB_USER, DB_PASSWORD         -> conexión a la base de datos RDS
 #   AWS_S3_BUCKET                        -> nombre del bucket de S3
 #   AZURE_B2C_ISSUER, AZURE_B2C_JWKS_URI,
-#   AZURE_B2C_CLIENT_ID                  -> Azure AD B2C (Semana 6, validación del JWT)
+#   AZURE_B2C_CLIENT_ID                  -> Azure AD B2C (validación del JWT)
+#   RABBITMQ_USER, RABBITMQ_PASSWORD     -> usuario de RabbitMQ (Semana 8)
 # ============================================================
 name: CI/CD tickets-service
 
@@ -23,8 +26,27 @@ env:
   IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/tickets-service
 
 jobs:
-  # ---------- Job 1: construir y publicar la imagen ----------
+  # ---------- Job 1: pruebas automáticas ----------
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Las pruebas no necesitan base de datos ni RabbitMQ: simulan los servicios y los tokens
+      - name: Ejecutar las pruebas
+        run: mvn -B test
+
+  # ---------- Job 2: construir y publicar la imagen ----------
   build-and-push:
+    needs: test # Solo se construye si las pruebas pasaron
     runs-on: ubuntu-latest
     steps:
       - name: Descargar el código del repositorio
@@ -50,12 +72,24 @@ jobs:
             ${{ env.IMAGE_NAME }}:latest
             ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
-  # ---------- Job 2: desplegar en la EC2 ----------
+  # ---------- Job 3: desplegar en la EC2 ----------
   deploy:
     needs: build-and-push # Solo se ejecuta si la imagen se publicó bien
     runs-on: ubuntu-latest
     steps:
-      - name: Desplegar en EC2 por SSH
+      - name: Descargar el código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Copiar docker-compose.yml a la EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: docker-compose.yml
+          target: /home/ubuntu/tickets
+
+      - name: Levantar RabbitMQ y la app con Docker Compose
         uses: appleboy/ssh-action@v1.0.3
         env:
           IMAGE_NAME: ${{ env.IMAGE_NAME }}
@@ -66,40 +100,35 @@ jobs:
           AZURE_B2C_ISSUER: ${{ secrets.AZURE_B2C_ISSUER }}
           AZURE_B2C_JWKS_URI: ${{ secrets.AZURE_B2C_JWKS_URI }}
           AZURE_B2C_CLIENT_ID: ${{ secrets.AZURE_B2C_CLIENT_ID }}
+          RABBITMQ_USER: ${{ secrets.RABBITMQ_USER }}
+          RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
           # Variables que se envían a la EC2 para usarlas en el script
-          envs: IMAGE_NAME,DB_URL,DB_USER,DB_PASSWORD,AWS_S3_BUCKET,AZURE_B2C_ISSUER,AZURE_B2C_JWKS_URI,AZURE_B2C_CLIENT_ID
+          envs: IMAGE_NAME,DB_URL,DB_USER,DB_PASSWORD,AWS_S3_BUCKET,AZURE_B2C_ISSUER,AZURE_B2C_JWKS_URI,AZURE_B2C_CLIENT_ID,RABBITMQ_USER,RABBITMQ_PASSWORD
           script: |
-            # Descargar la última versión de la imagen
-            docker pull "$IMAGE_NAME:latest"
+            cd /home/ubuntu/tickets
 
-            # Detener y borrar el contenedor anterior (si no existe, no falla)
-            docker stop tickets-service || true
-            docker rm tickets-service || true
+            # Archivo .env que lee docker compose (solo lo puede leer el usuario ubuntu)
+            umask 077
+            cat > .env <<FIN
+            IMAGE_NAME=$IMAGE_NAME
+            DB_URL=$DB_URL
+            DB_USER=$DB_USER
+            DB_PASSWORD=$DB_PASSWORD
+            AWS_S3_BUCKET=$AWS_S3_BUCKET
+            AZURE_B2C_ISSUER=$AZURE_B2C_ISSUER
+            AZURE_B2C_JWKS_URI=$AZURE_B2C_JWKS_URI
+            AZURE_B2C_CLIENT_ID=$AZURE_B2C_CLIENT_ID
+            RABBITMQ_USER=$RABBITMQ_USER
+            RABBITMQ_PASSWORD=$RABBITMQ_PASSWORD
+            FIN
 
-            # Levantar el nuevo contenedor:
-            #  -p 8080:8080         expone la API en el puerto 8080 de la EC2
-            #  -v ...:/app/efs      monta la carpeta del EFS dentro del contenedor
-            #  EFS_PATH             reemplaza efs.path de application.properties
-            #  Las credenciales de S3 vienen del rol LabRole de la instancia
-            docker run -d \
-              --name tickets-service \
-              --restart unless-stopped \
-              -p 8080:8080 \
-              -v /mnt/efs/tickets:/app/efs \
-              -e EFS_PATH=/app/efs \
-              -e DB_URL="$DB_URL" \
-              -e DB_USER="$DB_USER" \
-              -e DB_PASSWORD="$DB_PASSWORD" \
-              -e AWS_S3_BUCKET="$AWS_S3_BUCKET" \
-              -e AWS_REGION=us-east-1 \
-              -e AZURE_B2C_ISSUER="$AZURE_B2C_ISSUER" \
-              -e AZURE_B2C_JWKS_URI="$AZURE_B2C_JWKS_URI" \
-              -e AZURE_B2C_CLIENT_ID="$AZURE_B2C_CLIENT_ID" \
-              "$IMAGE_NAME:latest"
+            # Descargar la última imagen de la app y recrear solo lo que cambió
+            docker compose pull
+            docker compose up -d
 
             # Borrar imágenes viejas para no llenar el disco
             docker image prune -f
