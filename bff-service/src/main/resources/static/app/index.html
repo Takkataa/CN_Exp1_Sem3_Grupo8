@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venta de entradas · Grupo 8</title>
+<!-- MSAL: librería oficial de Microsoft para iniciar sesión con Azure AD B2C -->
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
+<style>
+  :root { --azul:#1f5c99; --gris:#f3f5f8; --borde:#d9dee5; --texto:#1d2733; --ok:#1e7d4f; --error:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:var(--texto); background:var(--gris); }
+  header { background:var(--azul); color:#fff; padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0; }
+  main { max-width:980px; margin:24px auto; padding:0 16px; display:grid; gap:20px; }
+  section { background:#fff; border:1px solid var(--borde); border-radius:10px; padding:18px 20px; }
+  h2 { font-size:17px; margin:0 0 12px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--borde); }
+  th { color:#5b6573; font-weight:600; }
+  button { background:var(--azul); color:#fff; border:0; border-radius:6px; padding:7px 14px; font-size:14px; cursor:pointer; }
+  button.sec { background:#fff; color:var(--azul); border:1px solid var(--azul); }
+  button:disabled { opacity:.5; cursor:default; }
+  input, select { padding:6px 8px; border:1px solid var(--borde); border-radius:6px; font-size:14px; }
+  .fila { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .chip { display:inline-block; padding:2px 10px; border-radius:20px; font-size:12px; font-weight:600; background:#e8eef6; color:var(--azul); }
+  .chip.ok { background:#e3f3ea; color:var(--ok); }
+  .resumen { border-left:4px solid var(--azul); background:#f7f9fc; padding:12px 16px; border-radius:6px; }
+  .resumen dl { display:grid; grid-template-columns:max-content 1fr; gap:4px 16px; margin:8px 0 0; }
+  .resumen dt { color:#5b6573; }
+  .msg { font-size:14px; margin-top:8px; }
+  .msg.error { color:var(--error); }
+  .oculto { display:none; }
+  pre { background:#f7f9fc; border:1px solid var(--borde); border-radius:6px; padding:10px; font-size:12px; overflow:auto; max-height:260px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Venta de entradas</h1>
+  <div class="fila">
+    <span id="usuario"></span>
+    <button id="btnLogin" class="sec">Iniciar sesión</button>
+    <button id="btnLogout" class="sec oculto">Cerrar sesión</button>
+  </div>
+</header>
+
+<main>
+  <section id="bienvenida">
+    <h2>Bienvenido</h2>
+    <p>Inicia sesión con tu cuenta de Azure AD B2C para ver los eventos y comprar entradas.</p>
+  </section>
+
+  <section id="secEventos" class="oculto">
+    <h2>Eventos disponibles</h2>
+    <table>
+      <thead><tr><th>Evento</th><th>Fecha</th><th>Precio</th><th>Entradas</th><th></th></tr></thead>
+      <tbody id="tablaEventos"></tbody>
+    </table>
+    <div id="msgEventos" class="msg"></div>
+  </section>
+
+  <section id="secResumen" class="oculto">
+    <h2>Resumen de tu compra</h2>
+    <div class="resumen" id="resumen"></div>
+  </section>
+
+  <section id="secCompras" class="oculto">
+    <div class="fila" style="justify-content:space-between"><h2>Mis compras</h2><button class="sec" id="btnCompras">Actualizar</button></div>
+    <table>
+      <thead><tr><th>Evento</th><th>Entradas</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+      <tbody id="tablaCompras"></tbody>
+    </table>
+  </section>
+
+  <section id="secAdmin" class="oculto">
+    <h2>Administración</h2>
+    <div class="fila">
+      <input id="evNombre" placeholder="Nombre del evento">
+      <input id="evFecha" type="date">
+      <input id="evPrecio" type="number" min="1" placeholder="Precio">
+      <button id="btnCrear">Agregar evento</button>
+    </div>
+    <div id="msgAdmin" class="msg"></div>
+    <div class="fila" style="margin-top:14px">
+      <button class="sec" id="btnConfirmaciones">Consumir cola de confirmaciones</button>
+    </div>
+    <pre id="confirmaciones" class="oculto"></pre>
+  </section>
+</main>
+
+<script>
+// ---------- Configuración de Azure AD B2C ----------
+const TENANT = "duocangelazure";
+const FLUJO = "B2C_1_tickets_signupsignin";
+const CLIENT_ID = "b09e22cd-a6d9-42fd-b93e-acb8724da810";
+const SCOPE = "https://duocangelazure.onmicrosoft.com/tickets-api/tickets.access";
+
+// La URI de redirección debe ser exactamente la registrada en Azure (termina en /app/)
+if (location.pathname.endsWith("/app")) location.replace(location.pathname + "/" + location.search + location.hash);
+if (location.pathname.endsWith("/index.html")) location.replace(location.pathname.replace(/index\.html$/, "") + location.hash);
+const REDIRECT = location.origin + location.pathname;
+
+// Endpoints del BFF: relativos a esta página, así funciona igual en local y detrás de API Gateway
+const API = new URL("../api/bff", location.href).href;
+
+const msalApp = new msal.PublicClientApplication({
+  auth: {
+    clientId: CLIENT_ID,
+    authority: `https://${TENANT}.b2clogin.com/${TENANT}.onmicrosoft.com/${FLUJO}`,
+    knownAuthorities: [`${TENANT}.b2clogin.com`],
+    redirectUri: REDIRECT,
+    postLogoutRedirectUri: REDIRECT
+  },
+  cache: { cacheLocation: "sessionStorage" }
+});
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dinero = n => "$" + Math.round(n).toLocaleString("es-CL");
+let cuenta = null;
+
+// Obtiene un ACCESS TOKEN con el scope de la API (no el ID token)
+async function token() {
+  try {
+    const r = await msalApp.acquireTokenSilent({ scopes: [SCOPE], account: cuenta });
+    return r.accessToken;
+  } catch (e) {
+    await msalApp.acquireTokenRedirect({ scopes: [SCOPE], account: cuenta });
+  }
+}
+
+async function api(ruta, opciones = {}) {
+  const t = await token();
+  const r = await fetch(API + ruta, {
+    ...opciones,
+    headers: { "Authorization": "Bearer " + t, "Content-Type": "application/json", ...(opciones.headers || {}) }
+  });
+  if (!r.ok) {
+    let detalle = r.status + " " + r.statusText;
+    try { const j = await r.json(); detalle = j.error || JSON.stringify(j.campos || j); } catch (e) {}
+    throw new Error(detalle);
+  }
+  const tipo = r.headers.get("Content-Type") || "";
+  return tipo.includes("application/json") ? r.json() : r.blob();
+}
+
+function mostrar(id, visible) { $(id).classList.toggle("oculto", !visible); }
+
+async function cargarEventos() {
+  $("msgEventos").textContent = "";
+  try {
+    const eventos = await api("/eventos");
+    $("tablaEventos").innerHTML = eventos.length ? "" : '<tr><td colspan="5">No hay eventos.</td></tr>';
+    for (const ev of eventos) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${esc(ev.nombre)}</td><td>${esc(ev.fecha)}</td><td>${dinero(ev.precio)}</td>
+        <td><select>${[1,2,3,4,5,6,7,8,9,10].map(n => `<option>${n}</option>`).join("")}</select></td>
+        <td><button>Comprar</button></td>`;
+      tr.querySelector("button").onclick = () => comprar(ev, Number(tr.querySelector("select").value));
+      $("tablaEventos").appendChild(tr);
+    }
+  } catch (e) { $("msgEventos").className = "msg error"; $("msgEventos").textContent = "Error: " + e.message; }
+}
+
+async function comprar(evento, cantidad) {
+  mostrar("secResumen", true);
+  $("resumen").textContent = "Enviando compra…";
+  try {
+    const r = await api("/compras", { method: "POST", body: JSON.stringify({ eventoId: evento.id, cantidad }) });
+    pintarResumen(r);
+    esperarConfirmacion(r);
+  } catch (e) { $("resumen").innerHTML = `<span class="msg error">No se pudo comprar: ${e.message}</span>`; }
+}
+
+function pintarResumen(r, estado = r.estado) {
+  $("resumen").innerHTML = `
+    <span class="chip ${estado === "CONFIRMADA" ? "ok" : ""}">${estado === "CONFIRMADA" ? "Confirmada" : "En proceso"}</span>
+    <dl>
+      <dt>Evento</dt><dd>${esc(r.evento)}</dd>
+      <dt>Fecha</dt><dd>${r.fechaEvento}</dd>
+      <dt>Entradas</dt><dd>${r.cantidad}</dd>
+      <dt>Precio unitario</dt><dd>${dinero(r.precioUnitario)}</dd>
+      <dt>Total</dt><dd><b>${dinero(r.total)}</b></dd>
+      <dt>N° de compra</dt><dd>${r.compraId}</dd>
+    </dl>`;
+}
+
+// La compra se procesa en la cola: se consulta su estado hasta que queda CONFIRMADA
+async function esperarConfirmacion(resumen) {
+  for (let i = 0; i < 15; i++) {
+    await new Promise(ok => setTimeout(ok, 2000));
+    try {
+      const c = await api("/compras/" + resumen.compraId);
+      if (c.estado === "CONFIRMADA") { pintarResumen(resumen, "CONFIRMADA"); cargarCompras(); return; }
+    } catch (e) { /* se reintenta */ }
+  }
+}
+
+async function cargarCompras() {
+  try {
+    const compras = await api("/compras");
+    $("tablaCompras").innerHTML = compras.length ? "" : '<tr><td colspan="5">Aún no tienes compras.</td></tr>';
+    for (const c of compras) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${esc(c.nombreEvento)}</td><td>${c.cantidad}</td><td>${dinero(c.total)}</td>
+        <td><span class="chip ok">${c.estado}</span></td><td><button class="sec">Comprobante PDF</button></td>`;
+      tr.querySelector("button").onclick = () => descargar(c.compraId);
+      $("tablaCompras").appendChild(tr);
+    }
+  } catch (e) { $("tablaCompras").innerHTML = `<tr><td colspan="5" class="msg error">Error: ${e.message}</td></tr>`; }
+}
+
+async function descargar(compraId) {
+  const pdf = await api(`/compras/${compraId}/comprobante`);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(pdf);
+  a.download = `comprobante-${compraId}.pdf`;
+  a.click();
+}
+
+async function crearEvento() {
+  const cuerpo = { nombre: $("evNombre").value, fecha: $("evFecha").value, precio: Number($("evPrecio").value) };
+  $("msgAdmin").className = "msg";
+  try {
+    const ev = await api("/eventos", { method: "POST", body: JSON.stringify(cuerpo) });
+    $("msgAdmin").textContent = `Evento "${ev.nombre}" agregado.`;
+    cargarEventos();
+  } catch (e) { $("msgAdmin").className = "msg error"; $("msgAdmin").textContent = "Error: " + e.message; }
+}
+
+async function consumirConfirmaciones() {
+  mostrar("confirmaciones", true);
+  try { $("confirmaciones").textContent = JSON.stringify(await api("/compras/confirmaciones"), null, 2); }
+  catch (e) { $("confirmaciones").textContent = "Error: " + e.message; }
+}
+
+function iniciarSesion() {
+  const claims = cuenta.idTokenClaims || {};
+  const esAdmin = (claims.extension_ticketRole || "").toLowerCase() === "admin";
+  $("usuario").textContent = `${(claims.emails || [cuenta.username])[0]} · ${esAdmin ? "admin" : "cliente"}`;
+  mostrar("btnLogin", false); mostrar("btnLogout", true); mostrar("bienvenida", false);
+  mostrar("secEventos", true); mostrar("secCompras", true); mostrar("secAdmin", esAdmin);
+  cargarEventos(); cargarCompras();
+}
+
+$("btnLogin").onclick = () => msalApp.loginRedirect({ scopes: ["openid", SCOPE] });
+$("btnLogout").onclick = () => msalApp.logoutRedirect({ account: cuenta });
+$("btnCompras").onclick = cargarCompras;
+$("btnCrear").onclick = crearEvento;
+$("btnConfirmaciones").onclick = consumirConfirmaciones;
+
+msalApp.handleRedirectPromise().then(r => {
+  cuenta = (r && r.account) || msalApp.getAllAccounts()[0] || null;
+  if (cuenta) iniciarSesion();
+}).catch(e => { $("bienvenida").insertAdjacentHTML("beforeend", `<p class="msg error">${e.message}</p>`); });
+</script>
+</body>
+</html>

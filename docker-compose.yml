@@ -1,7 +1,8 @@
 # ============================================================
-# Contenedores que corren en la EC2 (Semana 8)
+# Contenedores que corren en la EC2 (Examen)
 #   - rabbitmq:        cola de mensajes (imagen oficial con consola web)
-#   - tickets-service: el microservicio Spring Boot
+#   - tickets-service: microservicio de eventos, compras y tickets (consume la cola de compras)
+#   - bff-service:     BFF del frontend (produce compras y consume confirmaciones)
 #
 # El pipeline de GitHub Actions copia este archivo a la EC2, escribe
 # el archivo .env con los secrets y ejecuta "docker compose up -d".
@@ -52,8 +53,30 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       # Carpeta donde se generan los PDF antes de subirlos a S3
       EFS_PATH: /app/efs
+      # Examen: cabecera secreta que agrega API Gateway (bloquea el acceso directo a la EC2)
+      ORIGEN_SECRETO: ${ORIGEN_SECRETO}
     volumes:
       - tickets-pdf:/app/efs
+
+  bff-service:
+    image: ${BFF_IMAGE_NAME}:latest
+    container_name: bff-service
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      AZURE_B2C_ISSUER: ${AZURE_B2C_ISSUER}
+      AZURE_B2C_JWKS_URI: ${AZURE_B2C_JWKS_URI}
+      AZURE_B2C_CLIENT_ID: ${AZURE_B2C_CLIENT_ID}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      # El BFF llama a tickets-service por la red interna de Docker
+      TICKETS_URL: http://tickets-service:8080
+      ORIGEN_SECRETO: ${ORIGEN_SECRETO}
 
 volumes:
   rabbitmq-data:

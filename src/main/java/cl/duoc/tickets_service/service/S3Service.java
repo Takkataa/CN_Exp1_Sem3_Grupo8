@@ -68,6 +68,26 @@ public class S3Service {
     }
 
     /**
+     * Sube un archivo en memoria a S3 (Examen: comprobante de compra).
+     * Subir dos veces la misma clave sobrescribe el objeto, así que es seguro reintentar.
+     *
+     * @param key       ruta del objeto en el bucket
+     * @param contenido bytes del archivo
+     */
+    public void subirBytes(String key, byte[] contenido) {
+        try {
+            PutObjectRequest request = PutObjectRequest.builder()
+                    .bucket(bucket)
+                    .key(key)
+                    .contentType("application/pdf")
+                    .build();
+            s3Client.putObject(request, RequestBody.fromBytes(contenido));
+        } catch (S3Exception e) {
+            throw new RuntimeException("No se pudo subir el archivo a S3: " + key, e);
+        }
+    }
+
+    /**
      * Descarga un archivo desde S3 y lo devuelve como arreglo de bytes.
      *
      * @param key clave del objeto dentro del bucket

@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  * Mensaje que se publica en la cola 1 con los datos de un ticket (Semana 8).
@@ -14,6 +15,9 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class TicketMensaje {
+
+    /** Examen: identificador único del mensaje (UUID), usado para la idempotencia del consumidor. */
+    private String mensajeId;
 
     private Long ticketId;
     /** Qué le pasó al ticket: GENERADO, MODIFICADO, SUBIDO_S3 o ELIMINADO. */
@@ -29,6 +33,7 @@ public class TicketMensaje {
     /** Arma el mensaje a partir de un ticket y la operación realizada. */
     public static TicketMensaje desde(Ticket ticket, String operacion) {
         return new TicketMensaje(
+                UUID.randomUUID().toString(),
                 ticket.getId(),
                 operacion,
                 ticket.getEventoId(),

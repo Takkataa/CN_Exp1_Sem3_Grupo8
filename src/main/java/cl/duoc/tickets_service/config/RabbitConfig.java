@@ -1,6 +1,7 @@
 package cl.duoc.tickets_service.config;
 
 import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +44,31 @@ public class RabbitConfig {
      * paquetes declarados como confiables. Se confía únicamente en los DTO del proyecto
      * (TicketMensaje y TicketError); cualquier otro tipo se rechaza y va a la cola de errores.
      */
+    /**
+     * Examen: cola de solicitudes de compra (la llena el BFF).
+     * Si un mensaje se rechaza después de los reintentos, RabbitMQ lo mueve a la DLQ
+     * gracias a los argumentos x-dead-letter-*. El BFF declara la cola con los mismos argumentos.
+     */
+    @Bean
+    public Queue colaCompras(@Value("${cola.compras}") String nombre, @Value("${cola.compras.dlq}") String dlq) {
+        return QueueBuilder.durable(nombre)
+                .withArgument("x-dead-letter-exchange", "")
+                .withArgument("x-dead-letter-routing-key", dlq)
+                .build();
+    }
+
+    /** Examen: dead letter queue con las compras que fallaron después de todos los reintentos. */
+    @Bean
+    public Queue colaComprasDlq(@Value("${cola.compras.dlq}") String nombre) {
+        return QueueBuilder.durable(nombre).build();
+    }
+
+    /** Examen: confirmaciones de compras guardadas (las consume el endpoint del BFF). */
+    @Bean
+    public Queue colaComprasConfirmadas(@Value("${cola.compras.confirmadas}") String nombre) {
+        return QueueBuilder.durable(nombre).build();
+    }
+
     @Bean
     public MessageConverter messageConverter() {
         return new JacksonJsonMessageConverter("cl.duoc.tickets_service.dto");

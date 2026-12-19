@@ -371,3 +371,30 @@ sudo mount -t nfs4 -o nfsvers=4.1 <ID_EFS>.efs.us-east-1.amazonaws.com:/ /mnt/ef
 echo "<ID_EFS>.efs.us-east-1.amazonaws.com:/ /mnt/efs nfs4 nfsvers=4.1,_netdev 0 0" | sudo tee -a /etc/fstab
 sudo mkdir -p /mnt/efs/tickets
 ```
+
+## Examen (EFT): venta de entradas con BFF
+
+Plataforma de venta de entradas: el administrador agrega eventos (nombre, fecha y precio) y el cliente
+elige un evento y la cantidad de entradas, y recibe un resumen con el precio unitario y el total.
+
+| Componente | Función |
+|---|---|
+| `bff-service/` (puerto 8081) | BFF del frontend. **Produce** las compras en `compras.solicitudes` y **consume** `compras.confirmadas`. Sirve el frontend en `/app/` |
+| `tickets-service` (raíz, puerto 8080) | Eventos, compras y tickets. Su `@RabbitListener` procesa las compras, sube el comprobante PDF a S3 y guarda en MySQL |
+| RabbitMQ (Docker) | Colas `compras.solicitudes`, `compras.solicitudes.dlq`, `compras.confirmadas`, `tickets.cola`, `tickets.errores` |
+| Azure AD B2C | Login del frontend (MSAL) y access tokens con el scope `tickets.access` |
+| API Gateway | 36 rutas con autorizador JWT (scope obligatorio) y cabecera secreta `X-Origin-Secret` |
+
+Mejoras de resiliencia y seguridad (retroalimentación de la Sumativa 3):
+
+- Consumidor automático con `@RabbitListener`, además de los endpoints de consumo.
+- Reintentos con backoff exponencial (1 s, 2 s) y DLQ cuando se agotan.
+- ACK manual: el mensaje se confirma solo después de guardarse en la base de datos.
+- Idempotencia: `compra_id` y `mensaje_id` únicos; un mensaje repetido no duplica registros.
+- El rol ya no se elige al registrarse: todo usuario nuevo es cliente y el rol admin lo asigna el administrador del tenant.
+- Solo se aceptan access tokens (claim `scp`); un ID token recibe 401.
+- La EC2 rechaza con 403 las llamadas que no pasan por API Gateway.
+- Monitoreo con Spring Boot Actuator (`/actuator/health`) y el estado de las colas (`/api/compras/colas/estado`).
+
+Pruebas: `mvnw test` (tickets-service) y `cd bff-service && mvnw test` (BFF).
+Colección de Postman: `CN_Examen_Postman.postman_collection.json`.

@@ -24,6 +24,10 @@ public class TicketProcesado {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Examen: id del mensaje (único) para no guardar dos veces el mismo mensaje. */
+    @Column(unique = true, length = 36)
+    private String mensajeId;
+
     @Column(nullable = false)
     private Long ticketId;
 
@@ -45,6 +49,7 @@ public class TicketProcesado {
     /** Convierte un mensaje de la cola en una fila de la tabla. */
     public static TicketProcesado desde(TicketMensaje mensaje) {
         TicketProcesado fila = new TicketProcesado();
+        fila.setMensajeId(mensaje.getMensajeId());
         fila.setTicketId(mensaje.getTicketId());
         fila.setOperacion(mensaje.getOperacion());
         fila.setEventoId(mensaje.getEventoId());

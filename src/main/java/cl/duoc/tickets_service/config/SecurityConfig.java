@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import java.util.Arrays;
@@ -40,7 +41,8 @@ import java.util.List;
  *   <li><b>Expiración (exp):</b> el token no puede estar vencido.</li>
  * </ul>
  *
- * <p>Autorización por rol (Semana 8): {@code cliente} solo descarga tickets; {@code admin} usa el resto.
+ * <p>Autorización por rol: {@code cliente} ve eventos, compra y descarga lo suyo; {@code admin} usa el resto.
+ * <p>Examen: además se exige el scope {@code tickets.access} (access token) y la cabecera secreta de API Gateway.
  * El custom claim {@code extension_ticketRole} (admin | cliente)
  * se convierte en las autoridades {@code ROLE_ADMIN} y {@code ROLE_CLIENTE}.
  * Si el rol no alcanza, Spring responde 403 Forbidden.
@@ -61,6 +63,14 @@ public class SecurityConfig {
     @Value("${azure.b2c.audience}")
     private String audience;
 
+    /** Scope que debe traer el access token (claim scp). */
+    @Value("${azure.b2c.scope:tickets.access}")
+    private String scope;
+
+    /** Secreto que agrega API Gateway en la cabecera X-Origin-Secret (vacío = desactivado). */
+    @Value("${seguridad.origen.secreto:}")
+    private String origenSecreto;
+
     /** Nombre del custom claim que trae el rol del usuario. */
     @Value("${azure.b2c.role-claim}")
     private String roleClaim;
@@ -80,15 +90,25 @@ public class SecurityConfig {
             // API REST sin sesión ni formularios: el token viaja en cada petición
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            // Examen: rechaza las llamadas que no vienen de API Gateway (antes de validar el token)
+            .addFilterBefore(new OrigenSecretoFilter(origenSecreto), BearerTokenAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
-                // Semana 8: el rol CLIENTE solo puede usar los endpoints de DESCARGA de tickets
-                // (y solo de sus propios tickets: ver TicketController.validarDueno)
+                // Monitoreo: el estado de salud es público; las métricas solo para ADMIN
+                .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/**").hasRole("ADMIN")
+                // Semana 8: el rol CLIENTE puede DESCARGAR sus propios tickets
+                // (ver TicketController.validarDueno)
                 .requestMatchers(HttpMethod.GET,
                         "/api/tickets/*/descargar",
                         "/api/tickets/usuario/*/descargar",
                         "/api/tickets/evento/*/descargar").hasAnyRole("ADMIN", "CLIENTE")
-                // El rol ADMIN usa el resto de los endpoints: generar, subir, modificar,
-                // eliminar, listar, historial, estadísticas y las colas
+                // Examen: ver eventos, ver sus compras y descargar su comprobante (ADMIN o CLIENTE).
+                // Agregar eventos, ver todas las compras y administrar las colas: solo ADMIN.
+                .requestMatchers(HttpMethod.GET, "/api/eventos", "/api/eventos/*").hasAnyRole("ADMIN", "CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/compras/mias").hasAnyRole("ADMIN", "CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/compras/colas/estado").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/compras/*", "/api/compras/*/comprobante").hasAnyRole("ADMIN", "CLIENTE")
+                // El rol ADMIN usa el resto de los endpoints
                 .requestMatchers("/api/**").hasRole("ADMIN")
                 // Cualquier otra ruta también exige token
                 .anyRequest().authenticated())
@@ -121,7 +141,7 @@ public class SecurityConfig {
                     new OAuth2Error("invalid_token", "El token no fue emitido para esta API (aud)", null));
         };
 
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(conIssuer, conAudience));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(conIssuer, conAudience, validadorScope(scope)));
         return decoder;
     }
 
@@ -138,20 +158,40 @@ public class SecurityConfig {
     }
 
     /**
-     * Lee el custom claim (ej: "admin") y lo transforma en "ROLE_ADMIN".
-     * Admite varios roles separados por coma ("admin,cliente").
+     * Examen: exige un <b>access token</b>. Los access tokens de Azure AD B2C traen el claim
+     * {@code scp} con el scope de la API ({@code tickets.access}); los ID tokens no lo traen,
+     * así que un ID token se rechaza con 401.
+     *
+     * @param scopeRequerido scope que debe venir en el token
+     * @return validador del claim scp
+     */
+    public static OAuth2TokenValidator<Jwt> validadorScope(String scopeRequerido) {
+        return jwt -> {
+            String scp = jwt.getClaimAsString("scp");
+            if (scp != null && Arrays.asList(scp.split(" ")).contains(scopeRequerido)) {
+                return OAuth2TokenValidatorResult.success();
+            }
+            return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
+                    "Se requiere un access token con el scope " + scopeRequerido, null));
+        };
+    }
+
+    /**
+     * Convierte el custom claim en el rol de Spring.
+     *
+     * <p>Examen (retroalimentación): el usuario ya no elige su rol al registrarse. Solo es
+     * ADMIN quien tiene {@code extension_ticketRole = admin}, valor que asigna un administrador
+     * del tenant (Microsoft Graph). Cualquier otro valor, o la ausencia del claim, es CLIENTE.
      */
     private Converter<Jwt, Collection<GrantedAuthority>> rolesDesdeCustomClaim() {
-        return jwt -> {
-            String valor = jwt.getClaimAsString(roleClaim);
-            if (valor == null || valor.isBlank()) {
-                return List.of(); // Token válido pero sin rol: tendrá 403 en /api/**
-            }
-            return Arrays.stream(valor.split(","))
-                    .map(String::trim)
-                    .filter(rol -> !rol.isEmpty())
-                    .map(rol -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + rol.toUpperCase()))
-                    .toList();
-        };
+        return jwt -> List.of(new SimpleGrantedAuthority(rolDesdeClaim(jwt.getClaimAsString(roleClaim))));
+    }
+
+    /**
+     * @param valor valor del claim de rol (puede ser null)
+     * @return "ROLE_ADMIN" solo si el valor es admin; "ROLE_CLIENTE" en cualquier otro caso
+     */
+    public static String rolDesdeClaim(String valor) {
+        return valor != null && valor.trim().equalsIgnoreCase("admin") ? "ROLE_ADMIN" : "ROLE_CLIENTE";
     }
 }

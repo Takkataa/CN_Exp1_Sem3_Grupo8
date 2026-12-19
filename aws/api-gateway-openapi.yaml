@@ -1,17 +1,22 @@
-# Importar en API Gateway > Crear API > API HTTP > Importar
+# Importar en API Gateway > tickets-service-api > Reimportar (o Crear API > API HTTP > Importar)
+# Examen:
+#   - Todas las rutas con JWT exigen el scope tickets.access (solo access tokens).
+#   - Cada integracion agrega la cabecera X-Origin-Secret con la variable de etapa "origenSecreto".
+#     Crear la variable en Etapas > deafult > Variables de etapa (mismo valor que el secret ORIGEN_SECRETO).
 # Si cambia la Elastic IP de la EC2, reemplazar 32.198.213.88 en todo el archivo.
 openapi: 3.0.1
 info:
   title: tickets-service-api
-  version: '8.0'
-  description: HTTP API tickets-service (Semana 8). Integracion con la EC2 32.198.213.88
-    y autorizador JWT de Azure AD B2C.
+  version: '9.0'
+  description: 'HTTP API del Examen: tickets-service (8080) y bff-service (8081) en la EC2 32.198.213.88, autorizador JWT de Azure AD B2C con scope tickets.access y cabecera secreta X-Origin-Secret (variable
+    de etapa origenSecreto).'
 paths:
   /api/tickets:
     post:
       summary: Generar ticket (ADMIN) - envia los datos a la cola 1
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -23,11 +28,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/{id}:
     get:
       summary: Obtener ticket (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -39,16 +46,12 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
     put:
       summary: Modificar ticket (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -60,16 +63,12 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
     delete:
       summary: Eliminar ticket (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -81,17 +80,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/{id}/subir:
     post:
       summary: Subir PDF del ticket a S3 (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -103,17 +98,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/{id}/descargar:
     get:
       summary: Descargar PDF (ADMIN o CLIENTE duenio)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -125,17 +116,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/usuario/{usuarioId}:
     get:
       summary: Listar tickets por usuario (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -147,17 +134,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: usuarioId
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/usuario/{usuarioId}/descargar:
     get:
       summary: Descargar ZIP por usuario (ADMIN o CLIENTE duenio)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -169,17 +152,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: usuarioId
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/evento/{eventoId}:
     get:
       summary: Listar tickets por evento (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -191,17 +170,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: eventoId
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/evento/{eventoId}/descargar:
     get:
       summary: 'Descargar ZIP por evento (ADMIN o CLIENTE: solo los suyos)'
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -213,17 +188,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: eventoId
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/historial:
     get:
       summary: Historial con filtros (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -235,11 +206,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/estadisticas:
     get:
       summary: Estadisticas generales (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -251,11 +224,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/evento/{eventoId}/estadisticas:
     get:
       summary: Estadisticas por evento (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -267,17 +242,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
-      parameters:
-      - name: eventoId
-        in: path
-        required: true
-        schema:
-          type: string
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/cola/procesar:
     post:
       summary: Consumir la cola 1 y guardar en ticket_procesado (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -289,11 +260,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/cola/estado:
     get:
       summary: Mensajes pendientes en cada cola (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -305,11 +278,13 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
   /api/tickets/cola/procesados:
     get:
       summary: Filas de la tabla ticket_procesado (ADMIN)
       security:
-      - azureB2C: []
+      - azureB2C:
+        - tickets.access
       responses:
         default:
           description: Respuesta del backend
@@ -321,6 +296,352 @@ paths:
         payloadFormatVersion: '1.0'
         requestParameters:
           overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/eventos:
+    get:
+      summary: Listar eventos (ADMIN o CLIENTE)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+    post:
+      summary: Agregar evento (ADMIN)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: POST
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/eventos/{id}:
+    get:
+      summary: Detalle de un evento (ADMIN o CLIENTE)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/compras:
+    get:
+      summary: Todas las compras (ADMIN)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/compras/mias:
+    get:
+      summary: Compras del usuario (ADMIN o CLIENTE)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/compras/{compraId}:
+    get:
+      summary: Estado de una compra (dueno o ADMIN)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/compras/{compraId}/comprobante:
+    get:
+      summary: Comprobante PDF desde S3 (dueno o ADMIN)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/compras/colas/estado:
+    get:
+      summary: Monitoreo de las colas de compras y DLQ (ADMIN)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/compras/errores/reintentar:
+    post:
+      summary: Reprocesar compras de la DLQ (ADMIN)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: POST
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/bff/eventos:
+    get:
+      summary: BFF - listar eventos (ADMIN o CLIENTE)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+    post:
+      summary: BFF - agregar evento (ADMIN)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: POST
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/bff/compras:
+    post:
+      summary: 'BFF - PRODUCE: publica la compra en compras.solicitudes (ADMIN o CLIENTE)'
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: POST
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+    get:
+      summary: BFF - mis compras (ADMIN o CLIENTE)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/bff/compras/confirmaciones:
+    get:
+      summary: 'BFF - CONSUME: lee compras.confirmadas (ADMIN)'
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/bff/compras/{compraId}:
+    get:
+      summary: BFF - estado de una compra (ADMIN o CLIENTE)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /api/bff/compras/{compraId}/comprobante:
+    get:
+      summary: BFF - comprobante PDF (ADMIN o CLIENTE)
+      security:
+      - azureB2C:
+        - tickets.access
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /app:
+    get:
+      summary: 'Frontend (publico: el login lo hace Azure AD B2C)'
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /app/{proxy+}:
+    get:
+      summary: Frontend - archivos (publico)
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /actuator/health:
+    get:
+      summary: Monitoreo - salud de tickets-service (publico)
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8080
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: $request.path
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
+  /bff/actuator/health:
+    get:
+      summary: Monitoreo - salud del BFF (publico)
+      responses:
+        default:
+          description: Respuesta del backend
+      x-amazon-apigateway-integration:
+        type: http_proxy
+        httpMethod: GET
+        uri: http://32.198.213.88:8081
+        connectionType: INTERNET
+        payloadFormatVersion: '1.0'
+        requestParameters:
+          overwrite:path: /actuator/health
+          overwrite:header.X-Origin-Secret: $stageVariables.origenSecreto
 components:
   securitySchemes:
     azureB2C:

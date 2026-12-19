@@ -1,10 +1,10 @@
 # ============================================================
-# Pipeline CI/CD del microservicio de tickets
+# Pipeline CI/CD de los microservicios (Examen)
 # En cada push a main:
-#   1. test:           ejecuta las pruebas automáticas (seguridad, roles, dueño y colas).
+#   1. test:           ejecuta las pruebas automáticas de tickets-service y del BFF.
 #                      Si alguna falla, el pipeline se detiene y no se despliega nada.
-#   2. build-and-push: construye la imagen Docker y la publica en Docker Hub.
-#   3. deploy:         copia docker-compose.yml a la EC2 y levanta RabbitMQ + la app.
+#   2. build-and-push: construye las dos imágenes Docker y las publica en Docker Hub.
+#   3. deploy:         copia docker-compose.yml a la EC2 y levanta RabbitMQ + los dos microservicios.
 #
 # Secrets necesarios (GitHub > Settings > Secrets and variables > Actions):
 #   DOCKERHUB_USERNAME, DOCKERHUB_TOKEN  -> cuenta de Docker Hub
@@ -14,8 +14,9 @@
 #   AZURE_B2C_ISSUER, AZURE_B2C_JWKS_URI,
 #   AZURE_B2C_CLIENT_ID                  -> Azure AD B2C (validación del JWT)
 #   RABBITMQ_USER, RABBITMQ_PASSWORD     -> usuario de RabbitMQ (Semana 8)
+#   ORIGEN_SECRETO                       -> secreto de la cabecera X-Origin-Secret de API Gateway (Examen)
 # ============================================================
-name: CI/CD tickets-service
+name: CI/CD tickets-service y bff-service
 
 on:
   push:
@@ -24,6 +25,7 @@ on:
 
 env:
   IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/tickets-service
+  BFF_IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/bff-service
 
 jobs:
   # ---------- Job 1: pruebas automáticas ----------
@@ -41,8 +43,11 @@ jobs:
           cache: maven
 
       # Las pruebas no necesitan base de datos ni RabbitMQ: simulan los servicios y los tokens
-      - name: Ejecutar las pruebas
+      - name: Pruebas de tickets-service
         run: mvn -B test
+
+      - name: Pruebas del BFF
+        run: mvn -B -f bff-service/pom.xml test
 
   # ---------- Job 2: construir y publicar la imagen ----------
   build-and-push:
@@ -72,6 +77,15 @@ jobs:
             ${{ env.IMAGE_NAME }}:latest
             ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
+      - name: Construir y publicar la imagen del BFF
+        uses: docker/build-push-action@v6
+        with:
+          context: ./bff-service
+          push: true
+          tags: |
+            ${{ env.BFF_IMAGE_NAME }}:latest
+            ${{ env.BFF_IMAGE_NAME }}:${{ github.sha }}
+
   # ---------- Job 3: desplegar en la EC2 ----------
   deploy:
     needs: build-and-push # Solo se ejecuta si la imagen se publicó bien
@@ -89,10 +103,12 @@ jobs:
           source: docker-compose.yml
           target: /home/ubuntu/tickets
 
-      - name: Levantar RabbitMQ y la app con Docker Compose
+      - name: Levantar RabbitMQ y los microservicios con Docker Compose
         uses: appleboy/ssh-action@v1.0.3
         env:
           IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          BFF_IMAGE_NAME: ${{ env.BFF_IMAGE_NAME }}
+          ORIGEN_SECRETO: ${{ secrets.ORIGEN_SECRETO }}
           DB_URL: ${{ secrets.DB_URL }}
           DB_USER: ${{ secrets.DB_USER }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
@@ -107,7 +123,7 @@ jobs:
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
           # Variables que se envían a la EC2 para usarlas en el script
-          envs: IMAGE_NAME,DB_URL,DB_USER,DB_PASSWORD,AWS_S3_BUCKET,AZURE_B2C_ISSUER,AZURE_B2C_JWKS_URI,AZURE_B2C_CLIENT_ID,RABBITMQ_USER,RABBITMQ_PASSWORD
+          envs: IMAGE_NAME,BFF_IMAGE_NAME,ORIGEN_SECRETO,DB_URL,DB_USER,DB_PASSWORD,AWS_S3_BUCKET,AZURE_B2C_ISSUER,AZURE_B2C_JWKS_URI,AZURE_B2C_CLIENT_ID,RABBITMQ_USER,RABBITMQ_PASSWORD
           script: |
             cd /home/ubuntu/tickets
 
@@ -115,6 +131,8 @@ jobs:
             umask 077
             cat > .env <<FIN
             IMAGE_NAME=$IMAGE_NAME
+            BFF_IMAGE_NAME=$BFF_IMAGE_NAME
+            ORIGEN_SECRETO=$ORIGEN_SECRETO
             DB_URL=$DB_URL
             DB_USER=$DB_USER
             DB_PASSWORD=$DB_PASSWORD
