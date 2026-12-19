@@ -59,9 +59,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/eventos"
-            }
+            "url": "{{base_url}}/api/bff/eventos"
           }
         }
       ]
@@ -74,9 +72,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/eventos"
-            },
+            "url": "{{base_url}}/api/bff/eventos",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -112,9 +108,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{base_url}}/api/bff/eventos"
-            },
+            "url": "{{base_url}}/api/bff/eventos",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -154,9 +148,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{base_url}}/api/bff/eventos"
-            },
+            "url": "{{base_url}}/api/bff/eventos",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -195,9 +187,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{base_url}}/api/bff/eventos"
-            },
+            "url": "{{base_url}}/api/bff/eventos",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -241,9 +231,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{base_url}}/api/bff/compras"
-            },
+            "url": "{{base_url}}/api/bff/compras",
             "description": "El BFF publica la compra en la cola compras.solicitudes y responde con el resumen.",
             "auth": {
               "type": "bearer",
@@ -278,9 +266,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/compras/{{compra_id}}"
-            },
+            "url": "{{base_url}}/api/bff/compras/{{compra_id}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -311,9 +297,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/compras"
-            },
+            "url": "{{base_url}}/api/bff/compras",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -343,9 +327,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/compras/{{compra_id}}/comprobante"
-            },
+            "url": "{{base_url}}/api/bff/compras/{{compra_id}}/comprobante",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -380,9 +362,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{base_url}}/api/bff/compras"
-            },
+            "url": "{{base_url}}/api/bff/compras",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -416,9 +396,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/compras/confirmaciones"
-            },
+            "url": "{{base_url}}/api/bff/compras/confirmaciones",
             "description": "El BFF consume la cola compras.confirmadas (ACK después de leer cada mensaje).",
             "auth": {
               "type": "bearer",
@@ -448,9 +426,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/compras/confirmaciones"
-            },
+            "url": "{{base_url}}/api/bff/compras/confirmaciones",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -485,9 +461,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/eventos"
-            },
+            "url": "{{base_url}}/api/bff/eventos",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -510,9 +484,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/bff/eventos"
-            },
+            "url": "{{base_url}}/api/bff/eventos",
             "description": "Pega un ID token en la variable token_id: API Gateway exige el scope tickets.access.",
             "auth": {
               "type": "bearer",
@@ -542,9 +514,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "http://32.198.213.88:8081/api/bff/eventos"
-            },
+            "url": "http://32.198.213.88:8081/api/bff/eventos",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -579,9 +549,7 @@
                 "value": "application/json"
               }
             ],
-            "url": {
-              "raw": "{{base_url}}/api/bff/compras"
-            },
+            "url": "{{base_url}}/api/bff/compras",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -616,9 +584,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/compras/{{compra_admin}}"
-            },
+            "url": "{{base_url}}/api/compras/{{compra_admin}}",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -653,9 +619,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/actuator/health"
-            },
+            "url": "{{base_url}}/actuator/health",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -678,9 +642,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/bff/actuator/health"
-            },
+            "url": "{{base_url}}/bff/actuator/health",
             "description": "",
             "auth": {
               "type": "noauth"
@@ -703,9 +665,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/compras/colas/estado"
-            },
+            "url": "{{base_url}}/api/compras/colas/estado",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -735,9 +695,7 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/compras/errores/reintentar"
-            },
+            "url": "{{base_url}}/api/compras/errores/reintentar",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -772,9 +730,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/tickets/estadisticas"
-            },
+            "url": "{{base_url}}/api/tickets/estadisticas",
             "description": "",
             "auth": {
               "type": "bearer",
@@ -804,9 +760,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/tickets/cola/estado"
-            },
+            "url": "{{base_url}}/api/tickets/cola/estado",
             "description": "",
             "auth": {
               "type": "bearer",
